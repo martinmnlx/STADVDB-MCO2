@@ -55,6 +55,7 @@ function createFakeDb(nodeId, initialRows, txnLog, { defaultHoldMs = 0 } = {}) {
     const q = sql.replace(/\s+/g, ' ').trim()
 
     if (q === 'SELECT 1') return [[{ 1: 1 }], []]
+    if (q === 'SELECT COUNT(*) AS recordCount FROM services') return [[{ recordCount: state.services.size }], []]
 
     if (q.startsWith('SELECT stop_id, service_date, service_type, station_code, departure_delay FROM services WHERE stop_id = ? FOR UPDATE')) {
       await acquireLock(Number(params[0]), heldLocks)
@@ -498,6 +499,12 @@ describe('integration: 3-node HTTP cluster (C1-C3, F1-F4, transparency)', () => 
   }
 
   it('provides data transparency across shards and supports POST + DELETE', async () => {
+    for (const [nodeId, recordCount] of [[1, 2], [2, 1], [3, 1]]) {
+      const health = await api(nodeId, 'GET', '/api/health')
+      assert.equal(health.status, 200)
+      assert.equal(health.body.recordCount, recordCount)
+    }
+
     const readSprinterFromNode3 = await api(3, 'GET', `/api/services/${SPRINTER_ROW.stop_id}`)
     assert.equal(readSprinterFromNode3.status, 200)
     assert.equal(readSprinterFromNode3.body.service_type, 'Sprinter')

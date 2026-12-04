@@ -1,16 +1,20 @@
-import { appendFile } from 'node:fs/promises'
+import { appendFile, writeFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline/promises'
 import { performance } from 'node:perf_hooks'
 import { parseArgs } from 'node:util'
 import { randomUUID } from 'node:crypto'
 import { cases, checkConcurrency, evidenceNeeded } from './services-cases.mjs'
+import { ownerShardOf } from '../src/topology.js'
 
 const { values: args } = parseArgs({
   options: {
+    all: { type: 'boolean', default: false },
+    trials: { type: 'string', default: '3' },
     case: { type: 'string' },
     trial: { type: 'string' },
     central: { type: 'string' },
     shard: { type: 'string' },
+    gateway: { type: 'string' },
     'shard-id': { type: 'string' },
     'stop-id': { type: 'string' },
     'isolation-level': { type: 'string' },
@@ -26,24 +30,29 @@ const { values: args } = parseArgs({
   },
 })
 
-const caseId = args.case
-const outage = caseId === 'F1-F2' || caseId === 'F3-F4'
-const selectedCases = outage ? caseId.split('-') : [caseId]
-const trial = Number(args.trial)
+const invocations = ['C1', 'C2', 'C3', 'F1-F2', 'F3-F4']
+const formal = args.all || args.formal
 const stopId = args['stop-id']
 const delays = [args.delay, args['second-delay']].map(Number)
 const levels = ['READ UNCOMMITTED', 'READ COMMITTED', 'REPEATABLE READ', 'SERIALIZABLE']
-const isolationLevel = args['isolation-level']?.trim().toUpperCase()
+let isolationLevel = args['isolation-level']?.trim().toUpperCase()
+let appVersion = args['app-version']?.trim()
 const conflictStatus = args['conflict-status']
+const trials = Number(args.trials)
+const trial = Number(args.trial)
 if (
-  !['C1', 'C2', 'C3', 'F1-F2', 'F3-F4'].includes(caseId)
-  || !Number.isSafeInteger(trial) || trial < 1 || !/^\d+$/.test(stopId ?? '')
-  || !['2', '3'].includes(args['shard-id']) || !args.central || !args.shard
+  (args.all
+    ? args.case !== undefined || args.trial !== undefined || !Number.isSafeInteger(trials) || trials < 1
+      || args.expected !== undefined || args['expected-recovery'] !== undefined
+    : !invocations.includes(args.case) || !Number.isSafeInteger(trial) || trial < 1)
+  || !/^\d+$/.test(stopId ?? '')
+  || !['2', '3'].includes(args['shard-id'])
+  || (args.gateway ? args.central || args.shard : !args.central || !args.shard)
   || !args.out || !['central', 'shard'].includes(args.writer)
-  || (args.writer === 'shard' && caseId !== 'C2')
+  || (args.writer === 'shard' && !args.all && args.case !== 'C2')
   || (isolationLevel && !levels.includes(isolationLevel))
-  || (conflictStatus !== undefined && (caseId !== 'C3' || !/^4\d\d$/.test(conflictStatus)))
-  || (args.formal && (!isolationLevel || !args['app-version']?.trim()))
+  || (conflictStatus !== undefined && ((!args.all && args.case !== 'C3') || !/^4\d\d$/.test(conflictStatus)))
+  || (args.formal && !args.all && (!isolationLevel || !appVersion))
   || [args.delay, args['second-delay']].some((delay) => !/^\d+$/.test(delay))
   || delays.some((delay) => delay > 4_294_967_295)
 ) {
@@ -51,23 +60,27 @@ if (
 }
 
 const nodes = [
-  { id: 1, url: new URL(args.central) },
-  { id: Number(args['shard-id']), url: new URL(args.shard) },
+  { id: 1, url: new URL(args.gateway || args.central) },
+  { id: Number(args['shard-id']), url: new URL(args.gateway || args.shard) },
 ]
 if (nodes.some(({ url }) => !['http:', 'https:'].includes(url.protocol) || url.username || url.password)
-  || nodes[0].url.origin === nodes[1].url.origin) {
-  throw new Error('Provide two distinct HTTP(S) node origins without credentials.')
+  || (!args.gateway && nodes[0].url.origin === nodes[1].url.origin)) {
+  throw new Error('Provide an HTTP(S) gateway or two distinct HTTP(S) node origins without credentials.')
 }
 
-if ((outage || args.formal) && !process.stdin.isTTY) {
+if ((formal || args.case.includes('-')) && !process.stdin.isTTY) {
   throw new Error('Run outage cases and formal trials in an interactive terminal.')
 }
 
-await appendFile(args.out, '')
-const runId = randomUUID()
-const terminal = outage || args.formal
+const terminal = formal || args.case?.includes('-')
   ? createInterface({ input: process.stdin, output: process.stdout })
   : null
+const totals = { pass: 0, fail: 0, blocked: 0, unverified: 0 }
+
+function endpoint(node, path) {
+  const prefix = args.gateway ? `/api/nodes/${node.id}` : '/api'
+  return new URL(`${prefix}/${path}`, node.url)
+}
 
 async function request(node, delay) {
   const method = delay === undefined ? 'GET' : 'PATCH'
@@ -75,7 +88,7 @@ async function request(node, delay) {
   const startedMs = performance.now()
   const result = { nodeId: node.id, method, requestedDelay: delay, startedAt, startedMs }
   try {
-    const response = await fetch(new URL(`/api/services/${stopId}`, node.url), {
+    const response = await fetch(endpoint(node, `services/${stopId}`), {
       method,
       redirect: 'error',
       signal: AbortSignal.timeout(10_000),
@@ -114,12 +127,13 @@ function overlapped([first, second]) {
 
 const recordedCases = new Set()
 
-async function finish(caseId, before, operations, after, checks, notes = {}) {
+async function finish(run, caseId, before, operations, after, checks, notes = {}) {
+  const { runId, trial, selectedCases, recordedCases } = run
   const automatedPassed = Object.values(checks).every(Boolean)
   const expectation = caseId === selectedCases[0] ? args.expected : args['expected-recovery']
   const expected = expectation?.trim() || cases[caseId]
   let review = null
-  if (args.formal && !notes.blockedReason) {
+  if (formal && !notes.blockedReason) {
     console.log(`${caseId} expected result. ${expected}`)
     const reference = (await terminal.question(
       `${caseId} evidence references (${evidenceNeeded[caseId]}) or Enter if unavailable: `,
@@ -133,8 +147,10 @@ async function finish(caseId, before, operations, after, checks, notes = {}) {
     : !automatedPassed || review?.verdict === 'fail' ? 'fail'
       : review?.verdict === 'pass' ? 'pass' : 'unverified'
   const evidence = {
-    runId, caseId, trial, stopId, nodes: nodes.map(({ id, url }) => ({ id, origin: url.origin })),
-    recordedAt: new Date().toISOString(), formal: args.formal, appVersion: args['app-version'] ?? null,
+    runId, caseId, trial, stopId, nodes: nodes.map((node) => ({
+      id: node.id, origin: node.url.origin, serviceUrl: endpoint(node, `services/${stopId}`).href,
+    })),
+    recordedAt: new Date().toISOString(), formal, appVersion: appVersion ?? null,
     isolationLevel: isolationLevel || null,
     expected,
     before, operations, after, checks, notes, review, verdict,
@@ -142,37 +158,40 @@ async function finish(caseId, before, operations, after, checks, notes = {}) {
   }
   await appendFile(args.out, JSON.stringify(evidence) + '\n')
   recordedCases.add(caseId)
+  totals[verdict]++
   console.log(JSON.stringify({
     caseId, trial, verdict, passedRunnerChecks: automatedPassed, output: args.out,
   }))
-  if (!automatedPassed || (args.formal && verdict !== 'pass')) process.exitCode = 1
+  if (!automatedPassed || (formal && verdict !== 'pass')) process.exitCode = 1
 }
 
 const [central, shard] = nodes
 
-async function runConcurrency(before, baseline) {
-  const [first, second] = args.writer === 'shard' ? [shard, central] : nodes
+async function runConcurrency(run, before, baseline) {
+  const { caseId, runId, trial } = run
+  const [first, second] = caseId === 'C2' && args.writer === 'shard' ? [shard, central] : nodes
   const operations = await Promise.all([
     request(first, caseId === 'C1' ? undefined : delays[0]),
     request(second, caseId === 'C3' ? delays[1] : undefined),
   ])
-  if (args.formal) {
+  if (formal) {
     console.log(JSON.stringify({ runId, caseId, trial, operations }, null, 2))
     await terminal.question('Capture the transaction traces and wait for the configured replication outcome. Press Enter to check both copies: ')
   }
   const after = await snapshot()
   const finalDelay = delayFrom(after[0])
-  await finish(caseId, before, operations, after, {
+  await finish(run, caseId, before, operations, after, {
     clientRequestsOverlapped: overlapped(operations),
     finalApiReadsAgree: finalDelay !== null && finalDelay === delayFrom(after[1]),
     ...checkConcurrency(caseId, {
       before: baseline, delays, observed: operations.map(delayFrom), finalDelay,
       writeRejected: operations.map((result) => !result.error && String(result.httpStatus) === conflictStatus),
     }),
-  }, { conflictStatus: conflictStatus ?? null })
+  }, { conflictStatus: caseId === 'C3' ? conflictStatus ?? null : null })
 }
 
-async function runOutage(before, baseline) {
+async function runOutage(run, before, baseline) {
+  const { caseId, runId, trial, selectedCases } = run
   const fromShard = caseId === 'F1-F2'
   const [source, destination] = fromShard ? [shard, central] : [central, shard]
   const [failureId, recoveryId] = selectedCases
@@ -192,18 +211,19 @@ async function runOutage(before, baseline) {
       sourceConcurrentReadSucceeded: [baseline, delays[0]].includes(delayFrom(concurrentRead)),
       sourceReadBackFirstWrite: delayFrom(sourceRead) === delays[0],
     }
-    if (args.formal) console.log(JSON.stringify({ runId, caseId: failureId, trial, operations, duringOutage }, null, 2))
-    await finish(failureId, before, operations, duringOutage, failureChecks, { destinationNodeId: destination.id, outageNote })
+    if (formal) console.log(JSON.stringify({ runId, caseId: failureId, trial, operations, duringOutage }, null, 2))
+    await finish(run, failureId, before, operations, duringOutage, failureChecks, { destinationNodeId: destination.id, outageNote })
 
     const secondWrite = await request(source, delays[1])
     const secondSourceRead = await request(source)
+    if (formal) console.log(JSON.stringify({ runId, caseId: recoveryId, trial, secondWrite, secondSourceRead }, null, 2))
     const recoveryNote = await terminal.question(
       `Bring Node ${destination.id} back online and wait for catch-up. Enter a recovery evidence reference or press Enter: `,
     )
     restoringNode = false
     const after = await snapshot()
-    if (args.formal) console.log(JSON.stringify({ runId, caseId: recoveryId, trial, secondWrite, secondSourceRead, after }, null, 2))
-    await finish(recoveryId, duringOutage, [secondWrite, secondSourceRead], after, {
+    if (formal) console.log(JSON.stringify({ runId, caseId: recoveryId, trial, after }, null, 2))
+    await finish(run, recoveryId, duringOutage, [secondWrite, secondSourceRead], after, {
       firstMissedWriteVerified: failureChecks.sourceWriteSaved && failureChecks.pendingReplicationReported,
       sourceWriteSaved: writeMatches(secondWrite, delays[1]),
       secondPendingReplicationReported: secondWrite.body?.replication_status === 'pending',
@@ -215,22 +235,115 @@ async function runOutage(before, baseline) {
   }
 }
 
-let before = []
+function matchingBaseline(rows) {
+  const baseline = delayFrom(rows[0])
+  if (baseline === null || delayFrom(rows[1]) !== baseline) {
+    throw new Error('Both nodes must return the same valid test row and delay. Verify the API and replica state.')
+  }
+  return baseline
+}
+
+async function runCase(caseId, trial) {
+  const selectedCases = caseId.split('-')
+  const outage = selectedCases.length === 2
+  const run = { caseId, trial, selectedCases, runId: randomUUID(), recordedCases: new Set() }
+  let before = []
+  try {
+    before = await snapshot()
+    const baseline = matchingBaseline(before)
+    if ((caseId !== 'C1' && delays[0] === baseline)
+      || ((caseId === 'C3' || outage) && new Set([baseline, ...delays]).size !== 3)) {
+      throw new Error('Use distinct test delays that differ from the baseline where the case writes.')
+    }
+    await (outage ? runOutage(run, before, baseline) : runConcurrency(run, before, baseline))
+  } catch (error) {
+    for (const selectedCase of selectedCases.filter((id) => !run.recordedCases.has(id))) {
+      await finish(run, selectedCase, before, [], [], { completed: false }, { blockedReason: error.message })
+    }
+    console.error(error.message)
+    process.exitCode = 1
+  }
+}
+
+async function checkSuiteHealth() {
+  const health = await Promise.all(nodes.map(async (node) => {
+    const url = endpoint(node, 'health')
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(10_000) })
+    if (!response.ok) throw new Error(`${url.href} returned HTTP ${response.status}.`)
+    const status = await response.json()
+    if (status.nodeId !== node.id || status.status !== 'ok') {
+      throw new Error(`${url.href} must report healthy Node ${node.id}.`)
+    }
+    const peerId = node.id === central.id ? shard.id : central.id
+    if (!Array.isArray(status.pendingOutbox)) {
+      throw new Error(`Node ${node.id} did not report its outbox status.`)
+    }
+    if (status.pendingOutbox.some((entry) => entry.dest_node === peerId && entry.pending_count > 0)) {
+      throw new Error(`Wait for Node ${node.id}'s outbox to Node ${peerId} to drain before continuing.`)
+    }
+    return status
+  }))
+  const [primary, secondary] = health
+  if (!levels.includes(primary.isolation) || primary.isolation !== secondary.isolation
+    || typeof primary.appVersion !== 'string' || !primary.appVersion.trim()
+    || primary.appVersion !== secondary.appVersion) {
+    throw new Error('Both nodes must report the same valid isolation level and app version.')
+  }
+  if ((isolationLevel && isolationLevel !== primary.isolation)
+    || (appVersion && appVersion !== primary.appVersion)) {
+    throw new Error('The nodes do not match the selected isolation level or app version.')
+  }
+  isolationLevel = primary.isolation
+  appVersion = primary.appVersion
+}
+
+async function restoreBaseline(baseline) {
+  await checkSuiteHealth()
+  if ((await snapshot()).every((row) => delayFrom(row) === baseline)) return
+  const write = await request(central, baseline)
+  if (!writeMatches(write, baseline) || write.body.replication_status !== 'confirmed'
+    || !(await snapshot()).every((row) => delayFrom(row) === baseline)) {
+    throw new Error(`Could not restore stop ${stopId} to delay ${baseline} on both nodes. Check the replicas before rerunning.`)
+  }
+}
+
+async function runSuite() {
+  await checkSuiteHealth()
+  const rows = await snapshot()
+  const baseline = matchingBaseline(rows)
+  const serviceType = rows[0].body.service_type
+  if (!serviceType || rows[1].body.service_type !== serviceType || shard.id !== ownerShardOf(serviceType)) {
+    throw new Error(`Choose the shard that owns stop ${stopId}.`)
+  }
+  if (new Set([baseline, ...delays]).size !== 3) {
+    throw new Error('Choose two distinct test delays that differ from the initial baseline.')
+  }
+  await writeFile(args.out, '', { flag: 'wx' })
+  console.log(`Stop ${stopId} starts at delay ${baseline}. Running ${trials} trial(s) at ${isolationLevel}.`)
+  try {
+    for (let trial = 1; trial <= trials; trial++) {
+      for (const caseId of invocations) {
+        await restoreBaseline(baseline)
+        console.log(`\nTrial ${trial} of ${trials} · ${caseId} · baseline ${baseline}`)
+        await runCase(caseId, trial)
+      }
+    }
+    await restoreBaseline(baseline)
+    console.log(`Restored stop ${stopId} to delay ${baseline} on both nodes.`)
+  } finally {
+    const recorded = Object.values(totals).reduce((sum, count) => sum + count, 0)
+    console.log(JSON.stringify({ ...totals, recorded, planned: trials * Object.keys(cases).length, output: args.out }))
+  }
+}
+
 try {
-  before = await snapshot()
-  const baseline = delayFrom(before[0])
-  if (baseline === null || delayFrom(before[1]) !== baseline) {
-    throw new Error('Both nodes must return the same valid record before the run. Verify the API and reset the test row.')
+  if (args.all) {
+    await runSuite()
+  } else {
+    await appendFile(args.out, '')
+    await runCase(args.case, trial)
   }
-  if ((caseId !== 'C1' && delays[0] === baseline)
-    || ((caseId === 'C3' || outage) && new Set([baseline, ...delays]).size !== 3)) {
-    throw new Error('Use distinct test delays that differ from the baseline where the case writes.')
-  }
-  await (outage ? runOutage(before, baseline) : runConcurrency(before, baseline))
 } catch (error) {
-  for (const selectedCase of selectedCases.filter((id) => !recordedCases.has(id))) {
-    await finish(selectedCase, before, [], [], { completed: false }, { blockedReason: error.message })
-  }
   console.error(error.message)
   process.exitCode = 1
 } finally {

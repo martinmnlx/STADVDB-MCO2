@@ -38,13 +38,14 @@ export function createApp({ config, db, services, recovery, txnLog }) {
 
   app.get('/api/health', asyncHandler(async (_req, res) => {
     try {
-      await db.ping()
+      const [[{ recordCount }]] = await db.pool.query('SELECT COUNT(*) AS recordCount FROM services')
       const pendingOutbox = await recovery.pendingSummary()
       res.json({
         status: 'ok',
         nodeId: config.nodeId,
         isolation: config.isolation,
         appVersion: config.appVersion,
+        recordCount: Number(recordCount),
         pendingOutbox,
       })
     } catch {

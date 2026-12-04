@@ -1,6 +1,6 @@
 # Services evaluation
 
-Steps 3–5 of the MCO2 spec require seven cases and at least three logged executions of each. Run the cases against the deployed web app on Node 1 and the shard that owns the same test row. One full round uses five runner invocations and produces seven case records.
+Steps 3–5 of the MCO2 spec require seven cases and at least three logged executions of each. Run the cases against the deployed web app on Node 1 and the shard that owns the same test row.
 
 | Case | Operations | Expected result |
 | --- | --- | --- |
@@ -21,7 +21,22 @@ Steps 3–5 of the MCO2 spec require seven cases and at least three logged execu
 | Member 2, transactions | `<API_CONTRACT>`, `<TRANSACTION_TRACE_PROCEDURE>`, `<ISOLATION_LEVELS_TO_COMPARE>`, and `<C3_CONFLICT_POLICY>`. The runner uses the proposed GET/PATCH services contract. Its C3 check expects both updates to be acknowledged unless you provide the agreed rejection status with `--conflict-status`. Use `--expected` to record any case-specific assumptions. |
 | Member 3, recovery | `<DISABLE_AND_RESTORE_REPLICATION_PROCEDURE>`, `<PENDING_RESPONSE>`, and `<QUEUE_AND_REPLAY_EVIDENCE>`. The current API check expects `replication_status: "pending"`. Adjust the outage predicates if the confirmed response differs. |
 
-## Run one trial
+## Run all seven cases
+
+Run this from the repo root in an interactive terminal. Use a team-approved test stop and an agreed outage window. The gateway is the dashboard origin that serves `/api/nodes/1/health` and `/api/nodes/2/health`.
+
+```powershell
+node backend/scripts/run-services-cases.mjs --all --gateway "https://<LIVE_DASHBOARD_HOST>" --shard-id 2 --stop-id 169557224 --out services-evidence.jsonl
+```
+
+If you can reach the node backends directly, replace `--gateway` and its URL with `--central "http://<NODE_1_ORIGIN>" --shard "http://<SHARD_ORIGIN>"`. With the gateway, keep the proxy running when you take a backend offline.
+
+- The suite runs three trials by default, writes 21 case records to a new JSONL file, and prints a verdict count. Use a fresh filename for each run. Use `--trials 1` for a rehearsal.
+- The suite reads the isolation level, app version and initial delay from the running nodes. It restores that delay through the live API between cases and after the final case. Set `--delay` and `--second-delay` if the defaults of 3 and 5 conflict with the initial delay.
+- Follow the prompts to stop and restore the target backend and enter evidence references. The suite stops if it cannot verify a healthy cluster or restore the baseline. It keeps the results already written.
+- Import the JSONL file in the dashboard's **Test Runs** tab. A formal case needs both passing runner checks and reviewed evidence to earn a pass.
+
+## Run individual cases
 
 Example PowerShell setup. Replace the placeholders and use the isolation level actually configured for the transactions under test.
 
