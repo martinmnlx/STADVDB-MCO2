@@ -10,6 +10,28 @@ const dateFormat = new Intl.DateTimeFormat('en-GB', {
 })
 const entryNodes = [1, 2, 3]
 
+const insertFields = [
+  { name: 'stop_id', label: 'Stop ID', inputMode: 'numeric', pattern: '[0-9]{1,10}', maxLength: 10 },
+  { name: 'service_date', label: 'Service date', type: 'date' },
+  { name: 'service_type', label: 'Service type', maxLength: 20 },
+  { name: 'station_code', label: 'Station code', maxLength: 10 },
+  { name: 'departure_delay', label: 'Departure delay in minutes', inputMode: 'numeric', pattern: '[0-9]{1,10}', maxLength: 10, defaultValue: '0' },
+]
+
+function readNewRecord(form) {
+  const fields = Object.fromEntries([...new FormData(form)].map(([name, value]) => [name, value.trim()]))
+  const { stop_id, departure_delay, service_date, service_type, station_code } = fields
+  if (!/^\d{1,10}$/.test(stop_id) || Number(stop_id) > 2_147_483_647) {
+    throw new Error('Enter a whole-number stop ID from 0 to 2,147,483,647.')
+  }
+  if (!/^\d{1,10}$/.test(departure_delay) || Number(departure_delay) > 4_294_967_295) {
+    throw new Error('Enter a whole-number delay from 0 to 4,294,967,295.')
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(service_date)) throw new Error('Enter a date with a four-digit year.')
+  if (!service_type || !station_code) throw new Error('Enter a service type and station code.')
+  return { ...fields, stop_id: Number(stop_id), departure_delay: Number(departure_delay) }
+}
+
 function formatDate(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : dateFormat.format(date)
@@ -42,6 +64,9 @@ export default function Transactions({ onWrite }) {
   const [deleting, setDeleting] = useState(null)
   const [deleteError, setDeleteError] = useState('')
   const [delay, setDelay] = useState('')
+  const [inserting, setInserting] = useState(false)
+  const [insertError, setInsertError] = useState('')
+  const insertButton = useRef(null)
   const [saving, setSaving] = useState(false)
   const [editError, setEditError] = useState('')
   const [delayError, setDelayError] = useState('')
@@ -49,7 +74,7 @@ export default function Transactions({ onWrite }) {
   const searchInput = useRef(null)
   const delayInput = useRef(null)
   const editButton = useRef(null)
-  const searchBlocked = Boolean(editing || deleting) || searching
+  const searchBlocked = Boolean(editing || deleting || inserting) || searching
   const recordCount = `${records.length} ${records.length === 1 ? 'record' : 'records'}`
   const isEditing = (record) => editing?.stop_id === record.stop_id && editing.entryNode === record.entryNode
 
@@ -164,6 +189,45 @@ export default function Transactions({ onWrite }) {
     }
   }
 
+  function closeInsert() {
+    setInserting(false)
+    requestAnimationFrame(() => insertButton.current?.focus())
+  }
+
+  async function insert(event) {
+    event.preventDefault()
+    if (saving) return
+    setInsertError('')
+    const target = usesSampleData ? undefined : entryNode === 'all' ? 1 : Number(entryNode)
+    let record
+    try {
+      record = readNewRecord(event.currentTarget)
+    } catch (error) {
+      setInsertError(error.message)
+      return
+    }
+
+    setSaving(true)
+    try {
+      const created = await services.insert(record, target)
+      onWrite({ ...created, inserted: true }, target)
+      const stopId = String(created.stop_id)
+      setQuery(stopId)
+      setActiveQuery(stopId)
+      setNodeResults([])
+      setRecords([{ ...created, entryNode: target }])
+      setNotice({
+        message: [`Stop ${stopId} added.`, writeDetails(created)].filter(Boolean).join(' '),
+        pending: created.replication_status === 'pending',
+      })
+      closeInsert()
+    } catch (error) {
+      setInsertError(error.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function remove() {
     setSaving(true)
     setDeleteError('')
@@ -191,6 +255,38 @@ export default function Transactions({ onWrite }) {
 
   return (
     <>
+      <div className="mb-4 flex justify-end">
+        <Button ref={insertButton} disabled={searchBlocked} onClick={() => {
+          setNotice(null)
+          setSearchError('')
+          setQueryError('')
+          setInsertError('')
+          setInserting(true)
+        }}>Add service record</Button>
+      </div>
+      {inserting && (
+        <section className="records-panel mb-4 p-5" aria-labelledby="insert-heading">
+          <h2 id="insert-heading" className="mb-3 text-base font-semibold">Add service record</h2>
+          {!usesSampleData && (
+            <p className="muted mb-4 text-sm">Submit this insert through Node {entryNode === 'all' ? 1 : entryNode}.</p>
+          )}
+          <form onSubmit={insert}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {insertFields.map(({ name, label, ...props }, index) => (
+                <div key={name}>
+                  <label htmlFor={`new-${name}`}>{label}</label>
+                  <Input id={`new-${name}`} name={name} required disabled={saving} autoFocus={index === 0} {...props} />
+                </div>
+              ))}
+            </div>
+            {insertError && <p className="error" role="alert">{insertError}</p>}
+            <div className="edit-actions">
+              <Button type="submit" disabled={saving}>{saving ? 'Adding…' : 'Save record'}</Button>
+              <Button type="button" variant="outline" onClick={closeInsert} disabled={saving}>Cancel</Button>
+            </div>
+          </form>
+        </section>
+      )}
       <section className="records-panel" aria-label="Service lookup">
         <form className="search-form" onSubmit={search} noValidate>
           <div className="search-fields">
@@ -318,7 +414,7 @@ export default function Transactions({ onWrite }) {
                     >
                       {isEditing(record) ? 'Editing' : 'Edit'}
                     </Button>
-                    <Button type="button" variant="ghost" size="sm" className="text-red-700" disabled={searchBlocked}
+                    <Button type="button" variant="destructive" size="sm" disabled={searchBlocked}
                       aria-label={`Delete stop ${record.stop_id}${record.entryNode ? ` via Node ${record.entryNode}` : ''}`}
                       onClick={(event) => {
                         editButton.current = event.currentTarget

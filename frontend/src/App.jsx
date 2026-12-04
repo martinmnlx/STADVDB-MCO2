@@ -162,7 +162,7 @@ function WriteAcknowledgment({ write }) {
   return (
     <li className="write-ack">
       <div className="write-ack-header">
-        <strong>{write.deleted ? 'Deleted' : 'Edited'} stop {write.stop_id}</strong>
+        <strong>{write.deleted ? 'Deleted' : write.inserted ? 'Inserted' : 'Edited'} stop {write.stop_id}</strong>
         <Badge variant="outline" className={{
           confirmed: 'bg-green-50 text-green-800',
           pending: 'bg-amber-50 text-amber-900',

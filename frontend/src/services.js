@@ -7,7 +7,8 @@ export const usesSampleData = import.meta.env.VITE_SERVICES_MODE !== 'api'
 
 async function requestService(stopId, entryNode, options) {
   const prefix = entryNode ? `/api/nodes/${entryNode}` : '/api'
-  const response = await fetch(`${prefix}/services/${encodeURIComponent(stopId)}`, options)
+  const path = options?.method === 'POST' ? '/services' : `/services/${encodeURIComponent(stopId)}`
+  const response = await fetch(prefix + path, options)
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('The records API did not return JSON.')
   }
@@ -30,6 +31,19 @@ export function createServicesStore() {
     },
     async find(stopId, entryNode) {
       return usesSampleData ? records.get(stopId) ?? null : requestService(stopId, entryNode)
+    },
+    async insert(record, entryNode) {
+      const stopId = String(record.stop_id)
+      if (!usesSampleData) {
+        return requestService(stopId, entryNode, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        })
+      }
+      if (records.has(stopId)) throw new Error(`Stop ${stopId} already exists.`)
+      records.set(stopId, record)
+      return record
     },
     async remove(stopId, entryNode) {
       if (!usesSampleData) return requestService(stopId, entryNode, { method: 'DELETE' })
