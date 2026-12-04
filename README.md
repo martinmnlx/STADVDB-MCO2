@@ -26,7 +26,7 @@ npm --prefix frontend run dev
 
 Open http://127.0.0.1:5173. Verify that http://127.0.0.1:5173/api/health returns `{"status":"ok"}` through Vite’s development proxy. Express listens on port 3000 by default.
 
-Set `PORT` in `backend/.env` to change the backend port. Set `API_PROXY_TARGET` in the frontend process environment to point Vite at the new backend address. Use relative `/api/...` paths in frontend requests. For a deployed node, configure its web server to serve the built frontend and forward `/api` to Express on the same origin.
+Set `PORT` in `backend/.env` to change the backend port. To switch the Vite development proxy, set `API_PROXY_TARGET` to the node’s HTTP origin in `frontend/.env` or `frontend/.env.local`, then restart Vite. If the variable is also set in the terminal, that value takes precedence. Use relative `/api/...` paths in frontend requests. For a deployed node, configure its web server to serve the built frontend and forward `/api` to Express on the same origin.
 
 ## Checks
 
