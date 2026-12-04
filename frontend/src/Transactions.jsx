@@ -1,3 +1,5 @@
+import { NativeSelect, NativeSelectOption } from './components/ui/native-select.jsx'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './components/ui/table.jsx'
 import { Button } from './components/ui/button.jsx'
 import { Input } from './components/ui/input.jsx'
 import { useRef, useState } from 'react'
@@ -191,45 +193,49 @@ export default function Transactions({ onWrite }) {
     <>
       <section className="records-panel" aria-label="Service lookup">
         <form className="search-form" onSubmit={search} noValidate>
-          {!usesSampleData && (
-            <div className="node-picker">
-              <label htmlFor="entry-node">API node</label>
-              <select
-                id="entry-node"
-                value={entryNode}
-                disabled={searchBlocked}
-                onChange={(event) => {
-                  setEntryNode(event.target.value)
-                  setActiveQuery('')
-                  setRecords([])
-                  setNodeResults([])
-                  setSearchError('')
-                  setNotice(null)
-                }}
-              >
-                <option value="all">All nodes</option>
-                {entryNodes.map((id) => <option key={id} value={id}>Node {id}</option>)}
-              </select>
-            </div>
-          )}
-          <label htmlFor="stop-id">Stop ID</label>
-          <div className="search-actions">
-            <Input
-              id="stop-id" ref={searchInput} inputMode="numeric" value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                setQueryError('')
-              }}
-              placeholder="e.g., 169557224" disabled={searchBlocked}
-              aria-invalid={Boolean(queryError) || undefined}
-              aria-describedby={queryError ? 'query-error' : undefined}
-            />
-            <Button type="submit" variant="default" disabled={searchBlocked}>
-              {searching ? 'Searching…' : 'Search'}
-            </Button>
-            {(activeQuery || query) && (
-              <Button type="button" variant="ghost" onClick={resetSearch} disabled={searchBlocked}>Clear</Button>
+          <div className="search-fields">
+            {!usesSampleData && (
+              <div className="node-picker">
+                <label htmlFor="entry-node">API node</label>
+                <NativeSelect
+                  id="entry-node"
+                  value={entryNode}
+                  disabled={searchBlocked}
+                  onChange={(event) => {
+                    setEntryNode(event.target.value)
+                    setActiveQuery('')
+                    setRecords([])
+                    setNodeResults([])
+                    setSearchError('')
+                    setNotice(null)
+                  }}
+                >
+                  <NativeSelectOption value="all">All nodes</NativeSelectOption>
+                  {entryNodes.map((id) => <NativeSelectOption key={id} value={id}>Node {id}</NativeSelectOption>)}
+                </NativeSelect>
+              </div>
             )}
+            <div className="stop-search">
+              <label htmlFor="stop-id">Stop ID</label>
+              <div className="search-actions">
+                <Input
+                  id="stop-id" ref={searchInput} inputMode="numeric" value={query}
+                  onChange={(event) => {
+                    setQuery(event.target.value)
+                    setQueryError('')
+                  }}
+                  placeholder="e.g., 169557224" disabled={searchBlocked}
+                  aria-invalid={Boolean(queryError) || undefined}
+                  aria-describedby={queryError ? 'query-error' : undefined}
+                />
+                <Button type="submit" variant="default" disabled={searchBlocked}>
+                  {searching ? 'Searching…' : 'Search'}
+                </Button>
+                {(activeQuery || query) && (
+                  <Button type="button" variant="ghost" onClick={resetSearch} disabled={searchBlocked}>Clear</Button>
+                )}
+              </div>
+            </div>
           </div>
           {queryError && <p id="query-error" className="error" role="alert">{queryError}</p>}
         </form>
@@ -267,42 +273,42 @@ export default function Transactions({ onWrite }) {
         )}
 
         {records.length > 0 && (
-          <table role="table" aria-label="Service records">
-            <thead role="rowgroup">
-              <tr role="row">
-                <th role="columnheader" scope="col">Stop ID</th>
-                {!usesSampleData && <th role="columnheader" scope="col">API node</th>}
-                <th role="columnheader" scope="col">Service date</th>
-                <th role="columnheader" scope="col">Service type</th>
-                <th role="columnheader" scope="col">Station code</th>
-                <th role="columnheader" scope="col" className="numeric">Departure delay</th>
-                <th role="columnheader" scope="col" className="align-end">Actions</th>
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
+          <Table role="table" aria-label="Service records">
+            <TableHeader role="rowgroup">
+              <TableRow role="row">
+                <TableHead role="columnheader" scope="col">Stop ID</TableHead>
+                {!usesSampleData && <TableHead role="columnheader" scope="col">API node</TableHead>}
+                <TableHead role="columnheader" scope="col">Service date</TableHead>
+                <TableHead role="columnheader" scope="col">Service type</TableHead>
+                <TableHead role="columnheader" scope="col">Station code</TableHead>
+                <TableHead role="columnheader" scope="col" className="numeric">Departure delay</TableHead>
+                <TableHead role="columnheader" scope="col" className="align-end">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody role="rowgroup">
               {records.map((record) => (
-                <tr role="row" key={record.entryNode ?? record.stop_id} className={isEditing(record) ? 'editing-row' : undefined}>
+                <TableRow role="row" key={record.entryNode ?? record.stop_id} className={isEditing(record) ? 'editing-row' : undefined}>
                   <th role="rowheader" scope="row" className="stop-cell">
                     <span className="mobile-label" aria-hidden="true">Stop ID</span>
                     {record.stop_id}
                   </th>
                   {!usesSampleData && (
-                    <td role="cell"><span className="mobile-label" aria-hidden="true">API node</span>Node {record.entryNode}</td>
+                    <TableCell role="cell"><span className="mobile-label" aria-hidden="true">API node</span>Node {record.entryNode}</TableCell>
                   )}
-                  <td role="cell">
+                  <TableCell role="cell">
                     <span className="mobile-label" aria-hidden="true">Service date</span>
                     <time dateTime={record.service_date}>{formatDate(record.service_date)}</time>
-                  </td>
-                  <td role="cell">
+                  </TableCell>
+                  <TableCell role="cell">
                     <span className="mobile-label" aria-hidden="true">Service type</span><span>{record.service_type}</span>
-                  </td>
-                  <td role="cell">
+                  </TableCell>
+                  <TableCell role="cell">
                     <span className="mobile-label" aria-hidden="true">Station code</span><span>{record.station_code}</span>
-                  </td>
-                  <td role="cell" className="numeric">
+                  </TableCell>
+                  <TableCell role="cell" className="numeric">
                     <span className="mobile-label" aria-hidden="true">Departure delay</span><span>{record.departure_delay} min</span>
-                  </td>
-                  <td role="cell" className="align-end action-cell">
+                  </TableCell>
+                  <TableCell role="cell" className="align-end action-cell">
                     <Button
                       type="button" variant="outline" size="sm" aria-label={`Edit stop ${record.stop_id}${record.entryNode ? ` via Node ${record.entryNode}` : ''}`}
                       aria-expanded={isEditing(record)}
@@ -320,11 +326,11 @@ export default function Transactions({ onWrite }) {
                         setDeleteError('')
                         setDeleting(record)
                       }}>Delete</Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         )}
 
         {deleting && (

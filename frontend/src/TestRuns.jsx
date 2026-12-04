@@ -1,3 +1,5 @@
+import { Badge } from './components/ui/badge.jsx'
+import { Card } from './components/ui/card.jsx'
 import { Input } from './components/ui/input.jsx'
 import { useState } from 'react'
 
@@ -37,7 +39,10 @@ export function RunList({ runs }) {
               <strong>{run.caseId} · Trial {run.trial}</strong>
               <span>Stop {run.stopId ?? '—'} · {run.isolationLevel ?? 'Isolation unrecorded'}</span>
               <time dateTime={run.recordedAt}>{timeFormat.format(new Date(run.recordedAt))}</time>
-              <span className="verdict">{run.verdict}</span>
+              <Badge variant={run.verdict === 'fail' ? 'destructive' : 'outline'} className={{
+                pass: 'capitalize bg-green-50 text-green-800',
+                blocked: 'capitalize bg-amber-50 text-amber-900',
+              }[run.verdict] ?? 'capitalize'}>{run.verdict}</Badge>
             </summary>
             <dl className="evidence-details">
               {[
@@ -84,16 +89,16 @@ export default function TestRuns({ runs, onImport }) {
 
   return (
     <>
-      <section className="workspace-section">
+      <Card className="workspace-section">
         <label htmlFor="evidence-file">Import runner evidence (.jsonl)</label>
         <Input id="evidence-file" type="file" accept=".jsonl,.ndjson" onChange={importFile} disabled={loading} />
         <p role="status">{loading ? 'Reading evidence…' : message}</p>
         {error && <p role="alert" className="error">{error}</p>}
-      </section>
-      <section className="workspace-section">
+      </Card>
+      <Card className="workspace-section">
         <h2>Case results</h2>
         {runs.length ? <RunList runs={runs} /> : <p className="muted">Choose a JSONL evidence file from the services case runner.</p>}
-      </section>
+      </Card>
     </>
   )
 }

@@ -1,3 +1,5 @@
+import { Badge } from './components/ui/badge.jsx'
+import { Card } from './components/ui/card.jsx'
 import { ArrowLeftRight, Database, FlaskConical, Network, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import Transactions from './Transactions.jsx'
@@ -40,7 +42,7 @@ async function readHealth(id) {
     if (data?.nodeId !== id) return { label: 'Unknown' }
     if (response.status === 503 && data.error === 'db_unavailable') return { label: 'Database unavailable' }
     if (response.ok && data.status === 'ok' && Array.isArray(data.pendingOutbox)) {
-      return { label: 'Healthy', outbox: data.pendingOutbox, isolation: data.isolation }
+      return { label: 'Healthy', outbox: data.pendingOutbox, isolation: data.isolation, recordCount: data.recordCount }
     }
     return { label: 'Unknown' }
   } catch {
@@ -80,16 +82,29 @@ function useHealth() {
 
 function Status({ health }) {
   const label = usesSampleData ? 'Sample' : health?.label ?? 'Unknown'
-  return <span className={`node-status ${label === 'Healthy' ? 'healthy' : ''}`}>{label}</span>
+  const appearance = {
+    Healthy: 'bg-green-50 text-green-800',
+    'Database unavailable': 'bg-red-50 text-red-800',
+    Unreachable: 'bg-red-50 text-red-800',
+  }[label]
+  return <Badge variant="outline" className={appearance}><span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{label}</Badge>
 }
 
+const recordCountFormat = new Intl.NumberFormat()
+
 function NodeCard({ node, health }) {
+  const count = health?.recordCount
   return (
-    <article className="map-node">
-      <div className="node-header"><h2>Node {node.id}</h2><Status health={health} /></div>
+    <Card className="map-node">
+      <div className="node-header"><h2><Database size={16} aria-hidden="true" />Node {node.id}</h2><Status health={health} /></div>
       <p>{node.coverage}</p>
       <small>{node.role}</small>
-    </article>
+      {!usesSampleData && (
+        <p className="node-record-count">
+          {Number.isSafeInteger(count) && count >= 0 ? `${recordCountFormat.format(count)} local records` : 'Record count unavailable'}
+        </p>
+      )}
+    </Card>
   )
 }
 
@@ -148,9 +163,10 @@ function WriteAcknowledgment({ write }) {
     <li className="write-ack">
       <div className="write-ack-header">
         <strong>{write.deleted ? 'Deleted' : 'Edited'} stop {write.stop_id}</strong>
-        <span className={`write-ack-status write-ack-status-${statusLabel.toLowerCase()}`}>
-          {statusLabel} at acknowledgment
-        </span>
+        <Badge variant="outline" className={{
+          confirmed: 'bg-green-50 text-green-800',
+          pending: 'bg-amber-50 text-amber-900',
+        }[status]}>{statusLabel} at acknowledgment</Badge>
       </div>
       <p className="muted">
         {[write.service_type, write.station_code,
@@ -206,7 +222,7 @@ export default function App() {
             )
           })}
         </nav>
-        <span className="mode-label">{usesSampleData ? 'Sample data' : 'API mode'}</span>
+        <Badge className="mode-label" variant={usesSampleData ? 'secondary' : 'default'}>{usesSampleData ? 'Sample data' : 'API mode'}</Badge>
       </aside>
       <main className="workspace-main">
         <h1 ref={heading} tabIndex={-1}>{pages[page]}</h1>
@@ -214,32 +230,32 @@ export default function App() {
         <div hidden={page !== 'transactions'}><Transactions onWrite={recordWrite} /></div>
         {page === 'replication' && (
           <>
-            <section className="workspace-section"><h2>Replication queues</h2><QueueList health={health} /></section>
-            <section className="workspace-section">
+            <Card className="workspace-section"><h2>Replication queues</h2><QueueList health={health} /></Card>
+            <Card className="workspace-section">
               <h2>Recent write acknowledgments</h2>
               {writes.length ? (
                 <ul className="write-acks">{writes.map((write, index) => (
                   <WriteAcknowledgment key={write.op_id ?? index} write={write} />
                 ))}</ul>
               ) : <p className="muted">No live writes recorded in this session.</p>}
-            </section>
+            </Card>
           </>
         )}
         {page === 'recovery' && (
           <>
-            <section className="workspace-section">
+            <Card className="workspace-section">
               <h2>Node health</h2>
               <ul className="data-list">{nodes.map(({ id }) => (
                 <li key={id}><strong>Node {id}</strong><Status health={health[id]} /></li>
               ))}</ul>
-            </section>
-            <section className="workspace-section"><h2>Pending replay</h2><QueueList health={health} showChanges /></section>
-            <section className="workspace-section">
+            </Card>
+            <Card className="workspace-section"><h2>Pending replay</h2><QueueList health={health} showChanges /></Card>
+            <Card className="workspace-section">
               <h2>Recovery evidence</h2>
               {runs.some((run) => run.caseId.startsWith('F'))
                 ? <RunList runs={runs.filter((run) => run.caseId.startsWith('F'))} />
                 : <p className="muted">Import F1–F4 results from <a href="#tests">Test Runs</a> to see recovery evidence.</p>}
-            </section>
+            </Card>
           </>
         )}
         <div hidden={page !== 'tests'}><TestRuns runs={runs} onImport={setRuns} /></div>
