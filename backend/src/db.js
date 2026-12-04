@@ -16,6 +16,7 @@ export function createDb(config, txnLog) {
     dateStrings: true, // DATE columns come back as 'YYYY-MM-DD', not JS Dates
     connectTimeout: 5000,
     enableKeepAlive: true,
+    allowPublicKeyRetrieval: true,
   })
 
   // SET SESSION must run once per physical connection. The wrapper object changes on every
