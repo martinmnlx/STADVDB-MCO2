@@ -1,6 +1,6 @@
 # AI Prompt Log
 
-STADVDB MCO2, Group 6. Add one entry per task. Do not paste passwords, usernames, IP addresses or ports.
+STADVDB MCO2, Group 6. Add one entry per task.
 
 ## Entry [number]
 
