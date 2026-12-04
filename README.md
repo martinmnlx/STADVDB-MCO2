@@ -55,15 +55,22 @@ Adjust the client and runner if the agreed API differs. For the first live demo,
 
 ## Records evaluation
 
-Run the script against a test deployment with two distinct node origins and a resettable row. Confirm the API contract and each case's assertions with the transaction and recovery owners first. Run all seven cases once before collecting the three formal trials per case.
+The test runner covers all seven cases from Steps 3 and 4. See the [evaluation runbook](docs/services-evaluation.md) for the case matrix, teammate placeholders, and evidence needed for each trial.
 
-```sh
-node backend/scripts/run-services-cases.mjs --case C2 --trial 1 --central http://central.example --shard http://shard.example --shard-id 2 --stop-id 169557224 --delay 3 --isolation-level "READ COMMITTED" --expected "Reader returns an allowed value and both nodes end at 3" --out services-evidence.jsonl
-```
+For submission, include the runner and case definitions in the report appendix. Assemble the separate test PDF from the scripts and actual cloud results.
 
-- Use `C1` for read/read, `C2` for write/read, and `C3` for write/write. For C3, choose two distinct new values with `--delay` and `--second-delay`. Default values are 3 and 5.
-- Use `F1-F2` or `F3-F4` in an interactive terminal and provide both `--expected` and `--expected-recovery`. Follow Member 3's outage and recovery procedure when prompted. The runner issues two updates during the outage and saves a separate entry for each case. The current failure checks expect the API to report pending replication.
-- Start each trial with both nodes at the same baseline through Member 1's agreed test reset. Give each case a descriptive expectation. The JSONL output includes the trial, node IDs, timings, requests, responses, before/after API observations, and runner checks. Keep prototype and setup checks out of the cloud results.
-- Client timing shows that requests were in flight together. Pair it with backend timestamps to confirm actual database transaction overlap. Pair API reads with queries against each node's own database to confirm replica state. Record the isolation level, app version, result verdict, and references to database or recovery evidence alongside each formal trial.
+## Frontend cluster dashboard
 
-For submission, include the runner in the report appendix. Assemble the separate test PDF from the script and actual cloud results. In the demo, show a lookup, a saved edit, and the matching delay on the two database nodes. Base the discussion and conclusion on the captured runs.
+Set VITE_SERVICES_MODE=api for live transactions and cluster health. For local development, the Vite proxy defaults to ports 3000, 3001, and 3002 for Nodes 1, 2, and 3. Override these with API_NODE_1_ORIGIN, API_NODE_2_ORIGIN, and API_NODE_3_ORIGIN. In Transactions, select All nodes to compare the API responses, or select a single node. Edits and deletes go through the API node shown on the row. A shard can forward a lookup, so the API node identifies the entry point.
+
+For deployment, serve the frontend and proxy these routes on the same origin. Place the node-specific routes before the general /api rule.
+
+| Frontend route | Upstream |
+| --- | --- |
+| /api/nodes/1/health | Node 1 /api/health |
+| /api/nodes/2/health | Node 2 /api/health |
+| /api/nodes/3/health | Node 3 /api/health |
+| /api/nodes/:id/services/* | The indicated node's /api/services/*, preserving the request method |
+| /api/services/* | The default API origin, preserving the request path and method |
+
+In Test Runs, import the services case runner's JSONL evidence. The file is read in the browser and its results are available for the current session.

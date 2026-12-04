@@ -5,15 +5,17 @@ const fixtures = [
 
 export const usesSampleData = import.meta.env.VITE_SERVICES_MODE !== 'api'
 
-async function requestService(stopId, options) {
-  const response = await fetch(`/api/services/${encodeURIComponent(stopId)}`, options)
+async function requestService(stopId, entryNode, options) {
+  const prefix = entryNode ? `/api/nodes/${entryNode}` : '/api'
+  const response = await fetch(`${prefix}/services/${encodeURIComponent(stopId)}`, options)
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('The records API did not return JSON.')
   }
   if (!options && response.status === 404) return null
-  if (!response.ok) throw new Error(`The records API returned HTTP ${response.status}.`)
   const service = await response.json()
-  if (String(service?.stop_id) !== String(stopId) || !Number.isInteger(service.departure_delay)) {
+  if (!response.ok) throw new Error(service?.message || `The records API returned HTTP ${response.status}.`)
+  if (options?.method === 'DELETE' && service?.deleted === true && String(service.stop_id) === stopId) return service
+  if (options?.method === 'DELETE' || String(service?.stop_id) !== String(stopId) || !Number.isInteger(service.departure_delay)) {
     throw new Error('The records API returned an invalid record.')
   }
   return service
@@ -26,12 +28,17 @@ export function createServicesStore() {
     listSamples() {
       return usesSampleData ? [...records.values()] : []
     },
-    async find(stopId) {
-      return usesSampleData ? records.get(stopId) ?? null : requestService(stopId)
+    async find(stopId, entryNode) {
+      return usesSampleData ? records.get(stopId) ?? null : requestService(stopId, entryNode)
     },
-    async updateDelay(stopId, delay) {
+    async remove(stopId, entryNode) {
+      if (!usesSampleData) return requestService(stopId, entryNode, { method: 'DELETE' })
+      if (!records.delete(stopId)) throw new Error('This sample record is no longer available.')
+      return { deleted: true, stop_id: Number(stopId) }
+    },
+    async updateDelay(stopId, delay, entryNode) {
       if (!usesSampleData) {
-        return requestService(stopId, {
+        return requestService(stopId, entryNode, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ departure_delay: delay }),

@@ -1,18 +1,24 @@
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 
 export default defineConfig(({ mode }) => {
-  const { API_PROXY_TARGET } = loadEnv(mode, import.meta.dirname, 'API_PROXY_TARGET')
-
+  const env = loadEnv(mode, import.meta.dirname, 'API_')
+  const proxy = Object.fromEntries([1, 2, 3].map((id) => [
+    `^/api/nodes/${id}/(?:health|services)(?:[/?]|$)`,
+    {
+      target: env[`API_NODE_${id}_ORIGIN`]?.trim() || `http://127.0.0.1:${2999 + id}`,
+      rewrite: (path) => path.replace(`/api/nodes/${id}/`, '/api/'),
+    },
+  ]))
+  proxy['/api'] = env.API_PROXY_TARGET?.trim() || 'http://127.0.0.1:3000'
   return {
-    plugins: [react()],
+    plugins: [react(), tailwindcss()],
     server: {
       host: '127.0.0.1',
       port: 5173,
       strictPort: true,
-      proxy: {
-        '/api': API_PROXY_TARGET?.trim() || 'http://127.0.0.1:3000',
-      },
+      proxy,
     },
   }
 })
