@@ -19,7 +19,7 @@ Steps 3–5 of the MCO2 spec require seven cases and at least three logged execu
 | Deployment | `<NODE_1_ORIGIN>`, `<SHARD_ORIGIN>`, `<DEPLOYED_COMMIT>` and access to the deployed apps. |
 | Member 1, database | `<TEST_STOP_AND_BASELINE>`, `<ROW_RESET_PROCEDURE>`, and `<DIRECT_DATABASE_ACCESS>`. Candidate rows are Sprinter stop `169557224` on Node 2 and Intercity stop `169557087` on Node 3. Reset the chosen row through the agreed procedure before each runner invocation. |
 | Member 2, transactions | `<API_CONTRACT>`, `<TRANSACTION_TRACE_PROCEDURE>`, `<ISOLATION_LEVELS_TO_COMPARE>`, and `<C3_CONFLICT_POLICY>`. The runner uses the proposed GET/PATCH services contract. Its C3 check expects both updates to be acknowledged unless you provide the agreed rejection status with `--conflict-status`. Use `--expected` to record any case-specific assumptions. |
-| Member 3, recovery | `<DISABLE_AND_RESTORE_REPLICATION_PROCEDURE>`, `<PENDING_RESPONSE>`, and `<QUEUE_AND_REPLAY_EVIDENCE>`. The current API check expects `replication_status: "pending"`. Adjust the outage predicates if the confirmed response differs. |
+| Member 3, recovery | Stop and restart the destination backend while its MySQL server stays up. Check the pending response and match the two operation IDs across the source outbox and destination receipts using the [recovery trial instructions](recovery-demo.md#mysql-recovery-trials). |
 
 ## Run one trial
 

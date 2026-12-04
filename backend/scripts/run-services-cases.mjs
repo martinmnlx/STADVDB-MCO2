@@ -197,6 +197,14 @@ async function runOutage(before, baseline) {
 
     const secondWrite = await request(source, delays[1])
     const secondSourceRead = await request(source)
+    if (args.formal) {
+      console.log(JSON.stringify({
+        runId, sourceNode: source.id, destinationNode: destination.id,
+        firstOperation: firstWrite.body?.op_id, secondOperation: secondWrite.body?.op_id,
+        secondWrite, secondSourceRead,
+      }, null, 2))
+      console.log('Capture both pending outbox entries on the source before restoring the destination.')
+    }
     const recoveryNote = await terminal.question(
       `Bring Node ${destination.id} back online and wait for catch-up. Enter a recovery evidence reference or press Enter: `,
     )
