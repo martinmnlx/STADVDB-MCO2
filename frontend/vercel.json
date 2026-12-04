@@ -1,0 +1,53 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/nodes/1/health",
+      "destination": "http://103.231.240.136:10163/api/health"
+    },
+    {
+      "source": "/api/nodes/1/services",
+      "destination": "http://103.231.240.136:10163/api/services"
+    },
+    {
+      "source": "/api/nodes/1/services/:stopId",
+      "destination": "http://103.231.240.136:10163/api/services/:stopId"
+    },
+    {
+      "source": "/api/nodes/2/health",
+      "destination": "http://103.231.240.136:10164/api/health"
+    },
+    {
+      "source": "/api/nodes/2/services",
+      "destination": "http://103.231.240.136:10164/api/services"
+    },
+    {
+      "source": "/api/nodes/2/services/:stopId",
+      "destination": "http://103.231.240.136:10164/api/services/:stopId"
+    },
+    {
+      "source": "/api/nodes/3/health",
+      "destination": "http://103.231.240.136:10165/api/health"
+    },
+    {
+      "source": "/api/nodes/3/services",
+      "destination": "http://103.231.240.136:10165/api/services"
+    },
+    {
+      "source": "/api/nodes/3/services/:stopId",
+      "destination": "http://103.231.240.136:10165/api/services/:stopId"
+    },
+    {
+      "source": "/api/health",
+      "destination": "http://103.231.240.136:10163/api/health"
+    },
+    {
+      "source": "/api/services",
+      "destination": "http://103.231.240.136:10163/api/services"
+    },
+    {
+      "source": "/api/services/:stopId",
+      "destination": "http://103.231.240.136:10163/api/services/:stopId"
+    }
+  ]
+}
