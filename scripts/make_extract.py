@@ -107,7 +107,7 @@ def main() -> None:
 
     extract = pick_rows(after_outlier, args.target, args.seed)[WRITE_COLS]
     check_extract(extract)
-    extract.to_csv(args.output, index=False)
+    extract.to_csv(args.output, index=False, lineterminator="\n")
 
     n_sprinter = (extract[TYPE] == "Sprinter").sum()
     print(f"Wrote {len(extract)} rows to {args.output} (seed={args.seed})")
