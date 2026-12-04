@@ -269,6 +269,23 @@ tbody tr.editing-row { background: #eff6ff; }
 .data-list li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem 1rem; padding: .7rem 0; border-top: 1px solid var(--border); }
 .data-list li > span { color: var(--muted); }
 .verdict { text-transform: capitalize; font-weight: 650; }
+.write-acks { margin: 0; padding: 0; list-style: none; }
+.write-ack { padding: .9rem 0; border-top: 1px solid var(--border); }
+.write-ack-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem 1rem; }
+.write-ack > p { margin-top: .28rem; font-size: .87rem; }
+.write-ack-status { color: var(--muted); font-size: .82rem; font-weight: 650; }
+.write-ack-status-confirmed { color: #166534; }
+.write-ack-status-pending { color: #854d0e; }
+.write-ack-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .6rem 1rem;
+  margin: .65rem 0 0;
+  font-size: .85rem;
+}
+.write-ack-details dt { color: var(--muted); font-size: .78rem; }
+.write-ack-details dd { margin: .1rem 0 0; }
+.write-ack-id { grid-column: 1 / -1; overflow-wrap: anywhere; }
 .evidence-list details { width: 100%; overflow-wrap: anywhere; }
 .evidence-list summary { cursor: pointer; line-height: 1.8; }
 .evidence-list summary > * { margin-inline-end: .85rem; }

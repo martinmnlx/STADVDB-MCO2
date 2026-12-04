@@ -144,12 +144,12 @@ export default function Transactions({ onWrite }) {
     try {
       const stopId = String(editing.stop_id)
       const updated = await services.updateDelay(stopId, minutes, editing.entryNode)
+      onWrite(updated, editing.entryNode)
       if (usesSampleData) {
         setRecords((current) => current.map((record) => record.stop_id === updated.stop_id ? updated : record))
       } else {
         await loadRecords(stopId)
       }
-      onWrite(updated)
       setNotice({
         message: saveMessage(updated),
         pending: !usesSampleData && updated.replication_status === 'pending',
@@ -168,7 +168,7 @@ export default function Transactions({ onWrite }) {
     try {
       const stopId = String(deleting.stop_id)
       const result = await services.remove(stopId, deleting.entryNode)
-      onWrite(result)
+      onWrite(result, deleting.entryNode)
       if (usesSampleData) {
         setRecords((current) => current.filter((record) => record.stop_id !== deleting.stop_id))
       } else {

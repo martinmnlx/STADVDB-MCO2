@@ -133,6 +133,44 @@ function QueueList({ health, showChanges = false }) {
   )
 }
 
+function WriteAcknowledgment({ write }) {
+  const coordinator = write.coordinator_node
+  const shard = write.owner_shard
+  const route = coordinator === 1 && (shard === 2 || shard === 3)
+    ? `Node 1 → Node ${shard}`
+    : (shard === 2 || shard === 3) && coordinator === shard
+      ? `Node ${shard} → Node 1`
+      : null
+  const status = write.replication_status
+  const statusLabel = status === 'confirmed' ? 'Confirmed' : status === 'pending' ? 'Pending' : 'Unknown'
+
+  return (
+    <li className="write-ack">
+      <div className="write-ack-header">
+        <strong>{write.deleted ? 'Deleted' : 'Edited'} stop {write.stop_id}</strong>
+        <span className={`write-ack-status write-ack-status-${statusLabel.toLowerCase()}`}>
+          {statusLabel} at acknowledgment
+        </span>
+      </div>
+      <p className="muted">
+        {[write.service_type, write.station_code,
+          !write.deleted && Number.isInteger(write.departure_delay) ? `${write.departure_delay} min delay` : null,
+        ].filter(Boolean).join(' · ')}
+      </p>
+      <dl className="write-ack-details">
+        {write.entryNode && <div><dt>Submitted through</dt><dd>Node {write.entryNode}</dd></div>}
+        {coordinator && <div><dt>Coordinator</dt><dd>Node {coordinator}</dd></div>}
+        {route && <div><dt>Replication route</dt><dd>{route}</dd></div>}
+        <div>
+          <dt>Received</dt>
+          <dd><time dateTime={write.acknowledgedAt}>{timeFormat.format(new Date(write.acknowledgedAt))}</time></dd>
+        </div>
+        {write.op_id && <div className="write-ack-id"><dt>Operation ID</dt><dd><code>{write.op_id}</code></dd></div>}
+      </dl>
+    </li>
+  )
+}
+
 export default function App() {
   const [page, setPage] = useState(currentPage)
   const [writes, setWrites] = useState([])
@@ -148,9 +186,10 @@ export default function App() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
 
-  function recordWrite(record) {
+  function recordWrite(record, entryNode) {
     if (usesSampleData) return
-    setWrites((previous) => [record, ...previous].slice(0, 20))
+    const acknowledgment = { ...record, entryNode, acknowledgedAt: new Date().toISOString() }
+    setWrites((previous) => [acknowledgment, ...previous].slice(0, 20))
   }
 
   return (
@@ -179,11 +218,8 @@ export default function App() {
             <section className="workspace-section">
               <h2>Recent write acknowledgments</h2>
               {writes.length ? (
-                <ul className="data-list">{writes.map((write, index) => (
-                  <li key={write.op_id ?? index}>
-                    <strong>{write.deleted ? 'Deleted' : 'Edited'} stop {write.stop_id}</strong>
-                    <span className="verdict">{write.replication_status ?? 'Unknown'}</span>
-                  </li>
+                <ul className="write-acks">{writes.map((write, index) => (
+                  <WriteAcknowledgment key={write.op_id ?? index} write={write} />
                 ))}</ul>
               ) : <p className="muted">No live writes recorded in this session.</p>}
             </section>
