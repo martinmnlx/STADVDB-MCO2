@@ -1,5 +1,11 @@
 @import "tailwindcss";
 
+@layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button {
+    border-color: var(--border);
+  }
+}
+
 @theme inline {
   --color-background: var(--surface);
   --color-foreground: var(--ink);
@@ -272,7 +278,6 @@ tbody tr.editing-row { background: #eff6ff; }
 .workspace-main h1 { font-size: 2.25rem; margin-bottom: 1.75rem; font-weight: 700; letter-spacing: -.035em; }
 
 .cluster-map {
-  --link: #a9bbd4;
   display: grid;
   justify-items: center;
   padding: 3.5rem 2rem;
@@ -300,8 +305,8 @@ tbody tr.editing-row { background: #eff6ff; }
 .map-shards .map-node { justify-self: center; width: min(94%, 17rem); }
 .map-lines { width: min(50%, 19rem); height: 3.4rem; display: flex; flex-direction: column; }
 .map-lines span { flex: 1; }
-.map-lines span:first-child { border-right: 1px solid var(--link); width: 50%; }
-.map-lines span:last-child { border: 1px solid var(--link); border-bottom: 0; }
+.map-lines span:first-child { border-right: 1px solid var(--border); width: 50%; }
+.map-lines span:last-child { border: 1px solid var(--border); border-bottom: 0; }
 
 .workspace-section { margin-bottom: var(--panel-gap); padding: var(--panel-padding); }
 .workspace-section h2 { font-size: 1.1rem; font-weight: 650; margin: 0 0 1rem; }
@@ -350,7 +355,7 @@ tbody tr.editing-row { background: #eff6ff; }
   .workspace-main { padding: 1.6rem 1rem; }
   .workspace-main h1 { font-size: 1.85rem; }
   .cluster-map { padding: 1.25rem; }
-  .map-lines { width: 1px; height: 1.25rem; background: var(--link); }
+  .map-lines { width: 1px; height: 1.25rem; background: var(--border); }
   .map-lines span { display: none; }
   .map-shards { grid-template-columns: minmax(0, 1fr); gap: .65rem; }
   .map-shards .map-node { width: min(100%, 17rem); }
