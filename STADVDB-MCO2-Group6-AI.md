@@ -365,3 +365,33 @@ STADVDB MCO2, Group 6
 
 - **What we used:** The guide in `docs/local-cloudflare-guide.md` for starting the node APIs, building and serving the frontend, and sharing the local app through a Cloudflare tunnel.
 - **How we verified it:** The guide's API routes and preview settings were checked against the project configuration. I started a tunnel during setup and identified the Vite host setting it required.
+
+## Entry 21
+
+- **Date:** 2026-12-04
+- **Member:** Mark Canoso
+- **AI tool:** Claude
+- **Task:** Evaluate Member 2 implementation gaps, design concurrency and replication architecture, and troubleshoot cloud container access
+- **Prompt:**
+
+  > 1. [Attached: MCO2 Workload Split and Roadmap, repomix-output.xml] Evaluate what needs to be done, ask clarifying questions first, then plan the missing implementation with file paths and line numbers.
+  > 2. Confirmed design choices: Node 1 as primary write coordinator (Option a), REPEATABLE READ default with READ COMMITTED and SERIALIZABLE comparison, POST and DELETE support, HTTP 200 with "pending" on unreachable peer, additive changes to recovery.js, and local 3-instance MySQL 8.0.46 layout (ports 3306, 3307, 3308).
+  > 3. Checked SSH/Proxmox container setup and initial draft backend modules (errors.js, topology.js, config.js, validate.js, txnlog.js, db.js, peers.js).
+
+- **What we used:** The architectural design decisions (primary-copy coordinator with shard fallback, HTTP-only peer boundary, per-transaction isolation levels) and initial draft modules packed into `repomix-output.xml`.
+- **How we verified it:** Checked local environment versions (`mysql --version`, `python --version`, `node --version`), reviewed existing repo contracts (`README.md`, `scripts/schema.sql`, `backend/scripts/run-services-cases.mjs`), and verified all design choices against project specifications.
+
+## Entry 22
+
+- **Date:** 2026-12-04 to 2026-12-05
+- **Member:** Mark Canoso
+- **AI tool:** Gemini (Antigravity)
+- **Task:** Set up and troubleshoot local 3-node MySQL 8.0 testing, write teammate setup guide, and draft PR description
+- **Prompt:**
+
+  > 1. How do I test the application to ensure everything works, and how do I configure MySQL Workbench / local instances for ports 3306, 3307, and 3308?
+  > 2. Diagnosed `db_unavailable` health check errors across ports 3000-3002.
+  > 3. Create a step-by-step Markdown setup guide for teammates and write a pull request description for `feature/replication`.
+
+- **What we used:** Added `allowPublicKeyRetrieval: true` in `backend/src/db.js` for MySQL 8.0 `caching_sha2_password` local connections, local multi-instance `mysqld` startup instructions, the Markdown teammate setup guide, and the PR description.
+- **How we verified it:** Started all three local MySQL 8.0.46 instances (`3306`, `3307`, `3308`) and three Express backends (`3000`, `3001`, `3002`), verified `/api/health` on all nodes, confirmed transparent cross-shard `GET /api/services/169557224` on Node 3, and confirmed replicated `PATCH` (`departure_delay: 4`, `replication_status: "confirmed"`) from Node 1 to Node 2.
