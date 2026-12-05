@@ -1,11 +1,11 @@
-MCO2 recovery tests | trial 2 | started 2026-12-05T00:20:04.194Z
+MCO2 recovery tests | trial 2 | started 2026-12-05T00:47:05.403Z
 Node 1 health: isolation=REPEATABLE READ, version=1.0.0
 Node 2 health: isolation=REPEATABLE READ, version=1.0.0
 Baseline: stop 169557224 delay = 1 on Nodes 1 and 2
 
 === F1: Node 2 writes while the Node 1 backend is down ===
 >>> STOP the Node 1 backend (Ctrl+C), then press Enter 
-PATCH on Node 2, delay 3 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":3,"replication_status":"pending","op_id":"6082e15b-e379-417d-95e1-f111cad69bde","version_ts":1796430021500,"coordinator_node":2,"owner_shard":2}
+PATCH on Node 2, delay 3 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":3,"replication_status":"pending","op_id":"009a978a-7c19-4a33-bf41-8c36c37bb8fb","version_ts":1796431631357,"coordinator_node":2,"owner_shard":2}
 [PASS] F1 | write accepted | expected: 200 | actual: 200
 [PASS] F1 | replication status | expected: "pending" | actual: "pending"
 [PASS] F1 | coordinator node | expected: 2 | actual: 2
@@ -15,36 +15,36 @@ PATCH on Node 2, delay 3 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-0
 ┌─────────┬─────┬────────────────────────────────────────┬───────────┬─────────────────┬──────────┬──────────────────────────────────────┬──────────┐
 │ (index) │ seq │ op_id                                  │ dest_node │ departure_delay │ attempts │ last_error                           │ acked_at │
 ├─────────┼─────┼────────────────────────────────────────┼───────────┼─────────────────┼──────────┼──────────────────────────────────────┼──────────┤
-│ 0       │ 7   │ '6082e15b-e379-417d-95e1-f111cad69bde' │ 1         │ 3               │ 1        │ 'Node 1 unreachable (ECONNREFUSED).' │ null     │
+│ 0       │ 13  │ '009a978a-7c19-4a33-bf41-8c36c37bb8fb' │ 1         │ 3               │ 1        │ 'Node 1 unreachable (ECONNREFUSED).' │ null     │
 └─────────┴─────┴────────────────────────────────────────┴───────────┴─────────────────┴──────────┴──────────────────────────────────────┴──────────┘
 [PASS] F1 | write queued, not acknowledged | expected: [null] | actual: [null]
 
 === F2: Node 1 returns and catches up ===
 
-PATCH on Node 2, delay 5 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":5,"replication_status":"pending","op_id":"8585f2e5-e7cb-45fa-809c-8191522afd69","version_ts":1796430021525,"coordinator_node":2,"owner_shard":2}
+PATCH on Node 2, delay 5 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":5,"replication_status":"pending","op_id":"49f7c40d-8225-49c1-85ec-577371892e33","version_ts":1796431631385,"coordinator_node":2,"owner_shard":2}
 [PASS] F2 | second write while still down | expected: "pending" | actual: "pending"
 ┌─────────┬─────┬────────────────────────────────────────┬───────────┬─────────────────┬──────────┬──────────────────────────────────────┬──────────┐
 │ (index) │ seq │ op_id                                  │ dest_node │ departure_delay │ attempts │ last_error                           │ acked_at │
 ├─────────┼─────┼────────────────────────────────────────┼───────────┼─────────────────┼──────────┼──────────────────────────────────────┼──────────┤
-│ 0       │ 7   │ '6082e15b-e379-417d-95e1-f111cad69bde' │ 1         │ 3               │ 1        │ 'Node 1 unreachable (ECONNREFUSED).' │ null     │
-│ 1       │ 8   │ '8585f2e5-e7cb-45fa-809c-8191522afd69' │ 1         │ 5               │ 1        │ 'Node 1 unreachable (ECONNREFUSED).' │ null     │
+│ 0       │ 13  │ '009a978a-7c19-4a33-bf41-8c36c37bb8fb' │ 1         │ 3               │ 1        │ 'Node 1 unreachable (ECONNREFUSED).' │ null     │
+│ 1       │ 14  │ '49f7c40d-8225-49c1-85ec-577371892e33' │ 1         │ 5               │ 1        │ 'Node 1 unreachable (ECONNREFUSED).' │ null     │
 └─────────┴─────┴────────────────────────────────────────┴───────────┴─────────────────┴──────────┴──────────────────────────────────────┴──────────┘
 [PASS] F2 | two queued writes, in order | expected: [3,5] | actual: [3,5]
 [PASS] F2 | both unacknowledged | expected: [null,null] | actual: [null,null]
 >>> START the Node 1 backend, wait until it is listening, then press Enter ┌─────────┬─────┬────────────────────────────────────────┬───────────┬─────────────────┬──────────┬────────────┬──────────────────────────┐
 │ (index) │ seq │ op_id                                  │ dest_node │ departure_delay │ attempts │ last_error │ acked_at                 │
 ├─────────┼─────┼────────────────────────────────────────┼───────────┼─────────────────┼──────────┼────────────┼──────────────────────────┤
-│ 0       │ 7   │ '6082e15b-e379-417d-95e1-f111cad69bde' │ 1         │ 3               │ 6        │ null       │ 2026-12-05T00:20:28.561Z │
-│ 1       │ 8   │ '8585f2e5-e7cb-45fa-809c-8191522afd69' │ 1         │ 5               │ 2        │ null       │ 2026-12-05T00:20:28.573Z │
+│ 0       │ 13  │ '009a978a-7c19-4a33-bf41-8c36c37bb8fb' │ 1         │ 3               │ 5        │ null       │ 2026-12-05T00:47:16.540Z │
+│ 1       │ 14  │ '49f7c40d-8225-49c1-85ec-577371892e33' │ 1         │ 5               │ 2        │ null       │ 2026-12-05T00:47:16.554Z │
 └─────────┴─────┴────────────────────────────────────────┴───────────┴─────────────────┴──────────┴────────────┴──────────────────────────┘
 [PASS] F2 | both writes acknowledged | expected: [true,true] | actual: [true,true]
 ┌─────────┬────────────────────────────────────────┬─────────────┬───────────┬──────────────────────────┐
 │ (index) │ op_id                                  │ source_node │ stop_id   │ applied_at               │
 ├─────────┼────────────────────────────────────────┼─────────────┼───────────┼──────────────────────────┤
-│ 0       │ '6082e15b-e379-417d-95e1-f111cad69bde' │ 2           │ 169557224 │ 2026-12-05T00:20:28.550Z │
-│ 1       │ '8585f2e5-e7cb-45fa-809c-8191522afd69' │ 2           │ 169557224 │ 2026-12-05T00:20:28.568Z │
+│ 0       │ '009a978a-7c19-4a33-bf41-8c36c37bb8fb' │ 2           │ 169557224 │ 2026-12-05T00:47:16.528Z │
+│ 1       │ '49f7c40d-8225-49c1-85ec-577371892e33' │ 2           │ 169557224 │ 2026-12-05T00:47:16.548Z │
 └─────────┴────────────────────────────────────────┴─────────────┴───────────┴──────────────────────────┘
-[PASS] F2 | applied on recovered node, in order | expected: ["6082e15b-e379-417d-95e1-f111cad69bde","8585f2e5-e7cb-45fa-809c-8191522afd69"] | actual: ["6082e15b-e379-417d-95e1-f111cad69bde","8585f2e5-e7cb-45fa-809c-8191522afd69"]
+[PASS] F2 | applied on recovered node, in order | expected: ["009a978a-7c19-4a33-bf41-8c36c37bb8fb","49f7c40d-8225-49c1-85ec-577371892e33"] | actual: ["009a978a-7c19-4a33-bf41-8c36c37bb8fb","49f7c40d-8225-49c1-85ec-577371892e33"]
 [PASS] F2 | Node 2 final row (SQL) | expected: 5 | actual: 5
 [PASS] F2 | Node 1 final row (SQL) | expected: 5 | actual: 5
 [PASS] F2 | pending queue is empty | expected: [] | actual: []
@@ -54,7 +54,7 @@ Baseline: stop 169557224 delay = 1 on Nodes 1 and 2
 
 === F3: Node 1 writes while the Node 2 backend is down ===
 >>> STOP the Node 2 backend (Ctrl+C), then press Enter 
-PATCH on Node 1, delay 3 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":3,"replication_status":"pending","op_id":"8e7d98ef-6b3f-4df6-bda6-5473e5bd649e","version_ts":1796430040856,"coordinator_node":1,"owner_shard":2}
+PATCH on Node 1, delay 3 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":3,"replication_status":"pending","op_id":"dc1d25fd-7b34-43d2-b268-dfe7d6a68f44","version_ts":1796431646917,"coordinator_node":1,"owner_shard":2}
 [PASS] F3 | write accepted | expected: 200 | actual: 200
 [PASS] F3 | replication status | expected: "pending" | actual: "pending"
 [PASS] F3 | coordinator node | expected: 1 | actual: 1
@@ -64,36 +64,36 @@ PATCH on Node 1, delay 3 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-0
 ┌─────────┬─────┬────────────────────────────────────────┬───────────┬─────────────────┬──────────┬──────────────────────────────────────┬──────────┐
 │ (index) │ seq │ op_id                                  │ dest_node │ departure_delay │ attempts │ last_error                           │ acked_at │
 ├─────────┼─────┼────────────────────────────────────────┼───────────┼─────────────────┼──────────┼──────────────────────────────────────┼──────────┤
-│ 0       │ 72  │ '8e7d98ef-6b3f-4df6-bda6-5473e5bd649e' │ 2         │ 3               │ 1        │ 'Node 2 unreachable (ECONNREFUSED).' │ null     │
+│ 0       │ 88  │ 'dc1d25fd-7b34-43d2-b268-dfe7d6a68f44' │ 2         │ 3               │ 1        │ 'Node 2 unreachable (ECONNREFUSED).' │ null     │
 └─────────┴─────┴────────────────────────────────────────┴───────────┴─────────────────┴──────────┴──────────────────────────────────────┴──────────┘
 [PASS] F3 | write queued, not acknowledged | expected: [null] | actual: [null]
 
 === F4: Node 2 returns and catches up ===
 
-PATCH on Node 1, delay 5 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":5,"replication_status":"pending","op_id":"45584b90-3d0c-44d4-afbc-95399e069365","version_ts":1796430040877,"coordinator_node":1,"owner_shard":2}
+PATCH on Node 1, delay 5 -> HTTP 200 {"stop_id":169557224,"service_date":"2026-07-01","service_type":"Sprinter","station_code":"BKF","departure_delay":5,"replication_status":"pending","op_id":"1049279b-65e0-4e1e-abbd-255a5ef2ddee","version_ts":1796431646938,"coordinator_node":1,"owner_shard":2}
 [PASS] F4 | second write while still down | expected: "pending" | actual: "pending"
 ┌─────────┬─────┬────────────────────────────────────────┬───────────┬─────────────────┬──────────┬──────────────────────────────────────┬──────────┐
 │ (index) │ seq │ op_id                                  │ dest_node │ departure_delay │ attempts │ last_error                           │ acked_at │
 ├─────────┼─────┼────────────────────────────────────────┼───────────┼─────────────────┼──────────┼──────────────────────────────────────┼──────────┤
-│ 0       │ 72  │ '8e7d98ef-6b3f-4df6-bda6-5473e5bd649e' │ 2         │ 3               │ 1        │ 'Node 2 unreachable (ECONNREFUSED).' │ null     │
-│ 1       │ 73  │ '45584b90-3d0c-44d4-afbc-95399e069365' │ 2         │ 5               │ 1        │ 'Node 2 unreachable (ECONNREFUSED).' │ null     │
+│ 0       │ 88  │ 'dc1d25fd-7b34-43d2-b268-dfe7d6a68f44' │ 2         │ 3               │ 1        │ 'Node 2 unreachable (ECONNREFUSED).' │ null     │
+│ 1       │ 89  │ '1049279b-65e0-4e1e-abbd-255a5ef2ddee' │ 2         │ 5               │ 1        │ 'Node 2 unreachable (ECONNREFUSED).' │ null     │
 └─────────┴─────┴────────────────────────────────────────┴───────────┴─────────────────┴──────────┴──────────────────────────────────────┴──────────┘
 [PASS] F4 | two queued writes, in order | expected: [3,5] | actual: [3,5]
 [PASS] F4 | both unacknowledged | expected: [null,null] | actual: [null,null]
 >>> START the Node 2 backend, wait until it is listening, then press Enter ┌─────────┬─────┬────────────────────────────────────────┬───────────┬─────────────────┬──────────┬────────────┬──────────────────────────┐
 │ (index) │ seq │ op_id                                  │ dest_node │ departure_delay │ attempts │ last_error │ acked_at                 │
 ├─────────┼─────┼────────────────────────────────────────┼───────────┼─────────────────┼──────────┼────────────┼──────────────────────────┤
-│ 0       │ 72  │ '8e7d98ef-6b3f-4df6-bda6-5473e5bd649e' │ 2         │ 3               │ 5        │ null       │ 2026-12-05T00:20:46.816Z │
-│ 1       │ 73  │ '45584b90-3d0c-44d4-afbc-95399e069365' │ 2         │ 5               │ 2        │ null       │ 2026-12-05T00:20:46.828Z │
+│ 0       │ 88  │ 'dc1d25fd-7b34-43d2-b268-dfe7d6a68f44' │ 2         │ 3               │ 5        │ null       │ 2026-12-05T00:47:31.733Z │
+│ 1       │ 89  │ '1049279b-65e0-4e1e-abbd-255a5ef2ddee' │ 2         │ 5               │ 2        │ null       │ 2026-12-05T00:47:31.746Z │
 └─────────┴─────┴────────────────────────────────────────┴───────────┴─────────────────┴──────────┴────────────┴──────────────────────────┘
 [PASS] F4 | both writes acknowledged | expected: [true,true] | actual: [true,true]
 ┌─────────┬────────────────────────────────────────┬─────────────┬───────────┬──────────────────────────┐
 │ (index) │ op_id                                  │ source_node │ stop_id   │ applied_at               │
 ├─────────┼────────────────────────────────────────┼─────────────┼───────────┼──────────────────────────┤
-│ 0       │ '8e7d98ef-6b3f-4df6-bda6-5473e5bd649e' │ 1           │ 169557224 │ 2026-12-05T00:20:46.807Z │
-│ 1       │ '45584b90-3d0c-44d4-afbc-95399e069365' │ 1           │ 169557224 │ 2026-12-05T00:20:46.825Z │
+│ 0       │ 'dc1d25fd-7b34-43d2-b268-dfe7d6a68f44' │ 1           │ 169557224 │ 2026-12-05T00:47:31.725Z │
+│ 1       │ '1049279b-65e0-4e1e-abbd-255a5ef2ddee' │ 1           │ 169557224 │ 2026-12-05T00:47:31.742Z │
 └─────────┴────────────────────────────────────────┴─────────────┴───────────┴──────────────────────────┘
-[PASS] F4 | applied on recovered node, in order | expected: ["8e7d98ef-6b3f-4df6-bda6-5473e5bd649e","45584b90-3d0c-44d4-afbc-95399e069365"] | actual: ["8e7d98ef-6b3f-4df6-bda6-5473e5bd649e","45584b90-3d0c-44d4-afbc-95399e069365"]
+[PASS] F4 | applied on recovered node, in order | expected: ["dc1d25fd-7b34-43d2-b268-dfe7d6a68f44","1049279b-65e0-4e1e-abbd-255a5ef2ddee"] | actual: ["dc1d25fd-7b34-43d2-b268-dfe7d6a68f44","1049279b-65e0-4e1e-abbd-255a5ef2ddee"]
 [PASS] F4 | Node 1 final row (SQL) | expected: 5 | actual: 5
 [PASS] F4 | Node 2 final row (SQL) | expected: 5 | actual: 5
 [PASS] F4 | pending queue is empty | expected: [] | actual: []
@@ -101,4 +101,4 @@ Node 1 health: isolation=REPEATABLE READ, version=1.0.0
 Node 2 health: isolation=REPEATABLE READ, version=1.0.0
 Baseline: stop 169557224 delay = 1 on Nodes 1 and 2
 
-Trial 2 finished 2026-12-05T00:20:49.246Z | failed checks: 0
+Trial 2 finished 2026-12-05T00:47:34.453Z | failed checks: 0
